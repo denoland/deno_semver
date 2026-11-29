@@ -1294,6 +1294,21 @@ mod tests {
         sub_path: Some("@some/path".into()),
       }),
     );
+
+    // url percent-encodes `^` in hierarchical paths
+    assert_eq!(
+      NpmPackageReqReference::from_specifier(
+        &Url::parse("npm:/@package/test@%5E1.2.3/sub%5Epath").unwrap()
+      )
+      .unwrap(),
+      NpmPackageReqReference::new(PackageReqReference {
+        req: PackageReq {
+          name: "@package/test".into(),
+          version_req: VersionReq::parse_from_specifier("^1.2.3").unwrap(),
+        },
+        sub_path: Some("sub%5Epath".into()),
+      }),
+    );
   }
 
   #[test]

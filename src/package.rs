@@ -110,7 +110,8 @@ impl PackageReqReference {
         return Err(PackageReqReferenceParseError::NotExpectedScheme(kind));
       }
     };
-    let (req, sub_path) = match PackageReq::parse_with_path_strict(input) {
+    let input = decode_req_segment(input);
+    let (req, sub_path) = match PackageReq::parse_with_path_strict(&input) {
       Ok(pkg_req) => pkg_req,
       Err(err) => {
         return Err(PackageReqReferenceParseError::Invalid(Box::new(
@@ -142,6 +143,38 @@ impl PackageReqReference {
     }
 
     Ok(Self { req, sub_path })
+  }
+}
+
+/// Percent-decodes the `[@scope/]name@version` segment of a package
+/// reference. A specifier such as `jsr:/@scope/name@^1.0.0/` has a
+/// hierarchical path, so `Url` percent-encodes characters like `^` in the
+/// version requirement (url 2.5.8+). Package names and version
+/// requirements never contain `%` or `/`, so the segment can be decoded
+/// unambiguously. The sub path is left as is.
+fn decode_req_segment(input: &str) -> Cow<'_, str> {
+  if !input.contains('%') {
+    return Cow::Borrowed(input);
+  }
+  let start = usize::from(input.starts_with('/'));
+  let rest = &input[start..];
+  let name_start = if rest.starts_with('@') {
+    rest.find('/').map(|i| i + 1).unwrap_or(rest.len())
+  } else {
+    0
+  };
+  let end = start
+    + name_start
+    + rest[name_start..]
+      .find('/')
+      .unwrap_or(rest.len() - name_start);
+  let segment = &input[..end];
+  if !segment.contains('%') {
+    return Cow::Borrowed(input);
+  }
+  match percent_encoding::percent_decode_str(segment).decode_utf8() {
+    Ok(decoded) => Cow::Owned(format!("{}{}", decoded, &input[end..])),
+    Err(_) => Cow::Borrowed(input),
   }
 }
 
