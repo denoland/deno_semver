@@ -318,6 +318,16 @@ mod test {
       assert_eq!(req_ref.sub_path(), Some("mod.ts"));
     }
     {
+      // url percent-encodes `^` in hierarchical paths
+      let req_ref = JsrPackageReqReference::from_specifier(
+        &Url::parse("jsr:/@scope/foo@%5E1.0.0/mod%20file.ts").unwrap(),
+      )
+      .unwrap();
+      assert_eq!(req_ref.req().name, "@scope/foo");
+      assert_eq!(req_ref.req().version_req.to_string(), "^1.0.0");
+      assert_eq!(req_ref.sub_path(), Some("mod%20file.ts"));
+    }
+    {
       assert_eq!(
         JsrPackageReqReference::from_str("jsr:@std/testing/bdd@1").unwrap_err(),
         PackageReqReferenceParseError::InvalidPathWithVersion(Box::new(
